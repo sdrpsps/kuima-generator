@@ -34,7 +34,7 @@ type encodeReq struct {
 	LogoRatio float64 `json:"logoRatio"`
 	Badge     string  `json:"badge"`     // default | none | URL
 	FillBadge bool    `json:"fillBadge"` // 隐藏徽标时填补空位
-	Style     string  `json:"style"`     // classic | hand | dot | block | line | rainbow（笔画风格）
+	Style     string  `json:"style"`     // classic | hand | scribble | dot | block | line | rainbow（笔画风格）
 	Color     string  `json:"color"`     // solid | rainbow | ghost（配色）
 	Ghost     int     `json:"ghost"`     // 隐形配色的深度：墨色比底色深几级（2~40）
 

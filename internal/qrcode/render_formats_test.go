@@ -24,7 +24,7 @@ func TestRenderGIFBadgeAndLogoTimings(t *testing.T) {
 	red := gifTestFrame(color.RGBA{R: 255, A: 255})
 	blue := gifTestFrame(color.RGBA{B: 255, A: 255})
 	clear := gifTestFrame(color.Transparent)
-	for _, style := range []string{StyleClassic, StyleHand} {
+	for _, style := range []string{StyleClassic, StyleHand, StyleScribble} {
 		t.Run(style, func(t *testing.T) {
 			opt := RenderOptions{
 				Size: 180, Margin: 5, Style: style, FillBadge: true,

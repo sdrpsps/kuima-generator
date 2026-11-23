@@ -61,13 +61,20 @@ func ringInk(colorMode string) func(i int) color.RGBA {
 	return nil
 }
 
-// handInk 给手绘的一条笔画取色：色环按半径，彩虹按笔画坐标散列。
-func handInk(colorMode string, pass inkPass) color.RGBA {
+// passInk 给墨线笔画取色。手绘的彩虹配色按坐标散列，填补徽标空位时
+// 插入笔画不会改变其他手绘笔画的颜色。笔画风沿用按序号取色。
+func passInk(style, colorMode string, i int, pass inkPass) color.RGBA {
+	if len(pass.Pts) == 0 {
+		return color.RGBA{}
+	}
 	switch {
 	case randomActive(colorMode):
 		p := pass.Pts[0]
-		end := pass.Pts[len(pass.Pts)-1]
-		return randomInk(inkSeed(int(p.X*4), int(p.Y*4), int(end.X*4)+int(end.Y*4)*4096))
+		if style == StyleHand {
+			end := pass.Pts[len(pass.Pts)-1]
+			return randomInk(inkSeed(int(p.X*4), int(p.Y*4), int(end.X*4)+int(end.Y*4)*4096))
+		}
+		return randomInk(inkSeed(i, int(p.X*4), int(p.Y*4)))
 	case gradientActive(colorMode):
 		mid := pass.Pts[len(pass.Pts)/2]
 		return rainbowRingInk(quantT(inkTForRadius(math.Hypot(mid.X-wxCenter, mid.Y-wxCenter))))

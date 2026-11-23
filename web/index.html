@@ -213,6 +213,8 @@
   .thumb>img,.thumb>canvas{position:absolute;inset:0;width:100%;height:100%;
     object-fit:contain;display:block;animation:pop .22s ease}
   .thumb>span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
+  .thumb>img[role="button"]{cursor:zoom-in}
+  .thumb>img[role="button"]:focus-visible{outline:2px solid var(--brand);outline-offset:-3px;border-radius:14px}
   @keyframes pop{from{opacity:0;transform:scale(.985)}to{opacity:1;transform:none}}
   .thumb-cap{text-align:center;color:var(--dim);font-size:.74rem;margin:.6rem 0 .9rem}
 
@@ -694,6 +696,7 @@
                 <select class="custom-select custom-select-sm" id="styleSel">
                   <option value="classic" selected>经典（与微信原生一致）</option>
                   <option value="hand">手绘（笔线抖动）</option>
+                  <option value="scribble">笔画（反复涂的笔触）</option>
                   <option value="dot">圆点</option>
                   <option value="block">方块</option>
                   <option value="line">线描（细环＋中心点）</option>
@@ -848,7 +851,7 @@
         <div class="panel h-100">
           <div class="panel-body">
             <div class="thumb" id="thumb"><span>结果图</span></div>
-            <p class="thumb-cap" id="thumbHint">预览为等比缩放，下载得到原尺寸</p>
+            <p class="thumb-cap" id="thumbHint">点击图片可放大，下载得到原尺寸</p>
             <div class="stats" id="encStats"></div>
             <dl class="info-dl" id="encInfo">
               <dt>提示</dt><dd>输入内容后点击「生成」</dd>
@@ -1168,7 +1171,7 @@
                 <tr><td><code>logoRatio</code></td><td>float</td><td>否</td><td>logo 半径缩放，默认 1（半径 108/600）。&gt;1.12 开始压到数据格，靠纠错兜底。</td></tr>
                 <tr><td><code>badge</code></td><td>string</td><td>否</td><td>角落徽标：<code>default</code>（默认，内嵌图，SVG 写出 data URI、离线可用）/ <code>native</code>（写回远程 URL，与原生实现逐字节一致）/ <code>none</code> 不画 / 自定义图片 URL、data URL 或裸 base64。前端上传图片时使用 data URL，支持 PNG / JPG / GIF；<code>format=gif</code> 保留动画，可与中心 logo 同时播放，最多合成 20 帧，超出按完整周期抽帧。</td></tr>
                 <tr><td><code>fillBadge</code></td><td>boolean</td><td>否</td><td>隐藏徽标时，用同风格码点填补右下角空位，默认 <code>false</code>。配合 <code>badge: "none"</code> 使用；显示徽标时忽略。</td></tr>
-                <tr><td><code>style</code></td><td>string</td><td>否</td><td>笔画风格（只决定形状）：<code>classic</code>（默认，等宽胶囊）/ <code>hand</code>（手绘）/ <code>dot</code>（圆点）/ <code>block</code>（方块）/ <code>line</code>（线描：细环＋中心点）。</td></tr>
+                <tr><td><code>style</code></td><td>string</td><td>否</td><td>笔画风格（只决定形状）：<code>classic</code>（默认，等宽胶囊）/ <code>hand</code>（手绘）/ <code>scribble</code>（笔画：反复涂的粗糙笔触，边缘毛糙、留飞白）/ <code>dot</code>（圆点）/ <code>block</code>（方块）/ <code>line</code>（线描：细环＋中心点）。</td></tr>
                 <tr><td><code>color</code></td><td>string</td><td>否</td><td>配色（只决定墨色，可与任意笔画风格组合）：<code>solid</code>（默认，用 <code>fg</code>）/ <code>rainbow</code>（色环：按半径渐变）/ <code>random</code>（彩虹：每一笔随机一色）/ <code>ghost</code>（隐形：墨色只比底色深几级，肉眼几乎看不出，徽标自动隐藏）。除 solid 外都不使用 <code>fg</code>。</td></tr>
                 <tr><td><code>ghost</code></td><td>int</td><td>否</td><td>隐形深度：墨色比底色深几级，2~40，默认 6。越小越隐形、越难扫（2~4 基本看不见但只有程序能解，8 以上手机更容易扫）。仅 <code>color=ghost</code> 时生效。</td></tr>
               </tbody>
@@ -1553,6 +1556,21 @@
     });
   }
 
+  function enableImagePreview(img, fallback) {
+    if (!img) return;
+    img.setAttribute('role', 'button');
+    img.setAttribute('tabindex', '0');
+    img.setAttribute('aria-label', img.alt + '，点击放大');
+    img.setAttribute('aria-haspopup', 'dialog');
+    img.title = '点击放大';
+    const open = () => {
+      img.focus();
+      layer.image(img.currentSrc || img.src, { title: img.alt, fallback: fallback });
+    };
+    img.addEventListener('click', open);
+    onActivate(img, open);
+  }
+
   /* ================= 提示：统一走弹层（不再依赖页面里的灰字） ================= */
   function toast(msg, bad) { layer.msg(msg, { error: !!bad }); }
   // 解码失败常伴随底层报错（png: invalid format / Reed-Solomon ...），
@@ -1672,6 +1690,7 @@
   const styleHints = {
     classic: '经典：等宽笔画，与微信原生一致',
     hand: '手绘：笔线抖动、粗细不匀，仍可正常扫码',
+    scribble: '笔画：一段码点反复涂几道，边缘带毛刺、涂痕里留几丝飞白，最像手绘涂鸦',
     dot: '圆点：每格一颗圆珠，风格最轻快',
     block: '方块：每格一个方块，像素／复古味',
     line: '线描：细环 + 中心点，线稿感；墨量最轻'
@@ -2072,6 +2091,7 @@
       lastImageURL = resp.headers.get('X-WXCode-Image') || '';
       $('#thumb').innerHTML = '<img alt="生成的太阳码" src="' + (lastImageURL || previewURL) + '">';
       const thumbImg = $('#thumb').querySelector('img');
+      enableImagePreview(thumbImg, previewURL);
       if (thumbImg && lastImageURL) {
         // 地址有 30 分钟有效期：过期就静默退回 blob，不至于显示成破图
         thumbImg.onerror = () => { thumbImg.onerror = null; lastImageURL = ''; thumbImg.src = previewURL; };
@@ -2101,9 +2121,11 @@
         ['文件', blob.type.replace('image/', '').toUpperCase() + ' · ' +
           (blob.size / 1024).toFixed(1) + 'KB · ' + ms + 'ms']
       ]);
-      $('#thumbHint').textContent = (mainAnimationLabel() && lastFormat === 'gif')
-        ? 'GIF 动图：' + mainAnimationLabel() + '保留动画，下载后同样播放'
-        : '预览为等比缩放，下载得到原尺寸' + (isMobileUA() ? ' · 长按图片也可保存' : '');
+      const animation = mainAnimationLabel();
+      $('#thumbHint').textContent = (animation && lastFormat === 'gif'
+        ? '点击图片可放大 · GIF 动图：' + animation + '保留动画，下载后同样播放'
+        : '点击图片可放大，下载得到原尺寸') +
+        (isMobileUA() ? ' · 长按图片也可保存' : '');
       $('#genState').textContent = '';
       if (!opts.silent) toast('生成成功 · v' + lastMeta.version + '/' + lastMeta.level + ' · ' + ms + 'ms');
       return lastBlob;
@@ -2563,6 +2585,7 @@
       addImageURL = resp.headers.get('X-WXCode-Image') || '';
       $('#addThumb').innerHTML = '<img alt="好友太阳码" src="' + (addImageURL || addPreviewURL) + '">';
       const addThumbImg = $('#addThumb').querySelector('img');
+      enableImagePreview(addThumbImg, addPreviewURL);
       if (addThumbImg && addImageURL) {
         addThumbImg.onerror = () => {
           addThumbImg.onerror = null; addImageURL = ''; addThumbImg.src = addPreviewURL;
@@ -2591,9 +2614,10 @@
           (blob.size / 1024).toFixed(1) + 'KB · ' + ms + 'ms']
       ]);
       $('#addState').textContent = '';
-      $('#addHint').textContent = (addAnimationLabel() && addFormat === 'gif'
-        ? 'GIF 动图：' + addAnimationLabel() + '保留动画，下载后同样播放'
-        : '预览为等比缩放，下载得到原尺寸') +
+      const animation = addAnimationLabel();
+      $('#addHint').textContent = (animation && addFormat === 'gif'
+        ? '点击图片可放大 · GIF 动图：' + animation + '保留动画，下载后同样播放'
+        : '点击图片可放大，下载得到原尺寸') +
         (isMobileUA() ? ' · 长按图片也可保存' : '');
       if (!opts.silent) toast('生成成功 · v' + addMeta.version + '/' + addMeta.level + ' · ' + ms + 'ms');
       return addBlob;
